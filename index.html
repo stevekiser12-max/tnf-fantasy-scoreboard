@@ -1,0 +1,75 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stephen vs Taylor · TNF Fantasy</title>
+<style>
+body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:#0b1220;color:#e8eefc}
+.wrap{max-width:900px;margin:0 auto;padding:16px}
+h1{font-size:18px;text-align:center;margin:8px 0 2px;color:#9fb3d9;font-weight:600}
+.game{text-align:center;font-size:15px;color:#9fb3d9;margin-bottom:14px}
+.big{display:flex;gap:12px;justify-content:center;align-items:stretch;margin-bottom:10px}
+.tot{flex:1;background:#141d33;border-radius:14px;padding:14px;text-align:center;border:2px solid transparent}
+.tot.lead{border-color:#3ddc84}
+.tot .n{font-size:16px;color:#9fb3d9}.tot .s{font-size:44px;font-weight:800}
+.status{text-align:center;font-size:17px;font-weight:700;margin:6px 0 18px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:640px){.cols{grid-template-columns:1fr}}
+.card{background:#141d33;border-radius:14px;padding:10px 12px}
+.card h2{font-size:16px;margin:4px 0 8px}
+.p{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid #22304f}
+.p:first-of-type{border-top:0}
+.nm{font-weight:600}.sub{font-size:12px;color:#8aa0c8;margin-top:2px}
+.pts{font-size:20px;font-weight:800;min-width:56px;text-align:right}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:6px;margin-right:6px;background:#22304f;color:#b9c8e6}
+.MIN{color:#b89cff}.NE{color:#7fb2ff}
+.foot{text-align:center;color:#6c80a8;font-size:12px;margin-top:14px}
+</style></head><body><div class="wrap">
+<h1>🏈 TNF Fantasy · Stephen vs Taylor</h1>
+<div class="game" id="game">Loading…</div>
+<div class="big"><div class="tot" id="tS"><div class="n">Stephen</div><div class="s" id="sS">–</div></div>
+<div class="tot" id="tT"><div class="n">Taylor</div><div class="s" id="sT">–</div></div></div>
+<div class="status" id="status"></div>
+<div class="cols"><div class="card"><h2>Stephen</h2><div id="rS"></div></div><div class="card"><h2>Taylor</h2><div id="rT"></div></div></div>
+<div class="foot" id="foot"></div></div>
+<script>
+const EVENT="401873109";
+const R={
+ S:[["QB","Tommy DeVito","NE"],["RB","Aaron Jones Sr.","MIN"],["WR/TE","Justin Jefferson","MIN"],["FLEX","T.J. Hockenson","MIN"],["D/ST","Vikings D/ST","MIN","D"],["K","Will Reichard","MIN","K"]],
+ T:[["QB","Kirk Cousins","MIN"],["RB","Rhamondre Stevenson","NE"],["WR/TE","Hunter Henry","NE"],["FLEX","Jordan Mason","MIN"],["D/ST","Patriots D/ST","NE","D"],["K","Andy Borregales","NE","K"]]};
+const f=x=>Math.round(x*10)/10;
+function parse(d){
+ const P={},T={};
+ for(const t of d.boxscore.players||[]){const ab=t.team.abbreviation;T[ab]=T[ab]||{};
+  for(const s of t.statistics){for(const a of s.athletes){const n=a.athlete.displayName,st={};s.labels.forEach((l,i)=>st[l]=a.stats[i]);
+   const p=P[n]=P[n]||{};p.team=ab;p[s.name]=st;
+   if(s.name=="passing"){const sk=(st.SACKS||"0-0").split("-");T[ab].sacked=(T[ab].sacked||0)+(+sk[0]||0);T[ab].ints=(T[ab].ints||0)+(+st.INT||0)}
+   if(s.name=="fumbles"){T[ab].fl=(T[ab].fl||0)+(+st.LOST||0)}}}}
+ return{P,T};}
+function off(p){if(!p)return{pts:0,line:"No stats yet"};let v=0,L=[];
+ const pa=p.passing,ru=p.rushing,re=p.receiving,fu=p.fumbles;
+ if(pa){v+=(+pa.YDS)*0.04+4*(+pa.TD)-2*(+pa.INT);if(+pa.YDS>=300)v+=3;L.push(`${pa["C/ATT"]}, ${pa.YDS} pass yds, ${pa.TD} TD, ${pa.INT} INT`)}
+ if(ru){v+=(+ru.YDS)*0.1+6*(+ru.TD);if(+ru.YDS>=100)v+=3;L.push(`${ru.CAR} car, ${ru.YDS} rush yds${+ru.TD?`, ${ru.TD} TD`:""}`)}
+ if(re){v+=(+re.YDS)*0.1+6*(+re.TD)+0.5*(+re.REC);if(+re.YDS>=100)v+=3;L.push(`${re.REC} rec, ${re.YDS} rec yds${+re.TD?`, ${re.TD} TD`:""}`)}
+ if(fu&&+fu.LOST){v-=2*(+fu.LOST);L.push(`${fu.LOST} fum lost`)}
+ return{pts:v,line:L.join(" · ")||"No stats yet"};}
+function kick(name,p,plays){let v=0,L=[];if(p&&p.kicking){const k=p.kicking;const[fm,fa]=(k.FG||"0/0").split("/").map(Number);const[xm,xa]=(k.XP||"0/0").split("/").map(Number);
+  v+=xm-(xa-xm)-(fa-fm);let made=0;
+  for(const sp of plays){const m=(sp.text||"").match(/(\d+)\s*Yd Field Goal/i);if(m&&sp.text.includes(name.split(" ").pop())){const y=+m[1];v+=y>=50?5:y>=40?4:3;made++}}
+  v+=3*Math.max(0,fm-made);L.push(`FG ${k.FG} · XP ${k.XP}`)}
+ return{pts:v,line:L.join("")||"No kicks yet"};}
+function dst(team,opp,T,sc){const o=T[opp]||{};const sk=o.sacked||0,it=o.ints||0,fr=o.fl||0,pa=sc[opp]||0;
+ let v=sk+2*it+2*fr;v+=pa==0?10:pa<=6?7:pa<=13?4:pa<=20?1:pa<=27?0:pa<=34?-1:-4;
+ return{pts:v,line:`${sk} sacks · ${it} INT · ${fr} FR · ${pa} pts allowed`};}
+function render(d){const c=d.header.competitions[0];const sc={};c.competitors.forEach(x=>sc[x.team.abbreviation]=+(x.score||0));
+ const st=c.status.type;document.getElementById("game").textContent=`Vikings ${sc.MIN??0} – Patriots ${sc.NE??0} · ${st.detail||st.description}`;
+ const{P,T}=parse(d);const plays=d.scoringPlays||[];const tot={};
+ for(const side of["S","T"]){let s=0,h="";for(const[pos,n,tm,kind]of R[side]){let r;
+   if(kind=="D")r=dst(tm,tm=="MIN"?"NE":"MIN",T,sc);else if(kind=="K")r=kick(n,P[n],plays);else r=off(P[n]);
+   s+=r.pts;h+=`<div class="p"><div><div class="nm"><span class="tag">${pos}</span>${n} <span class="${tm}">${tm}</span></div><div class="sub">${r.line}</div></div><div class="pts">${f(r.pts).toFixed(1)}</div></div>`}
+  tot[side]=f(s);document.getElementById("r"+side).innerHTML=h}
+ document.getElementById("sS").textContent=tot.S.toFixed(1);document.getElementById("sT").textContent=tot.T.toFixed(1);
+ const diff=f(Math.abs(tot.S-tot.T)),fin=st.completed;
+ document.getElementById("tS").className="tot"+(tot.S>tot.T?" lead":"");document.getElementById("tT").className="tot"+(tot.T>tot.S?" lead":"");
+ document.getElementById("status").textContent=tot.S==tot.T?"Tied up!":`${tot.S>tot.T?"Stephen":"Taylor"} ${fin?"WINS":"leads"} by ${diff.toFixed(1)}${fin?" 🏆":""}`;
+ document.getElementById("foot").textContent=`Live from ESPN box score · auto-refreshes every 15s · last update ${new Date().toLocaleTimeString()} · half PPR`;}
+async function load(){try{const r=await fetch(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=${EVENT}&t=${Date.now()}`);render(await r.json())}catch(e){document.getElementById("foot").textContent="Reconnecting…"}}
+load();setInterval(load,15000);
+</script></body></html>
